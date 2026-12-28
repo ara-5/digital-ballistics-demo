@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Digital Ballistics: linking deepfake crimes to their source</title>
+<title>Digital Ballistics: connecting deepfake crimes across cases</title>
 <meta name="description" content="A working demonstration that links deepfake scam reports to each other and explains why.">
 <style>
 :root{
@@ -102,12 +102,13 @@ footer{padding-top:10px;padding-bottom:50px}
 <header>
   <h1>Digital Ballistics</h1>
   <p class="lead">Most deepfake tools ask whether one file is fake. This one asks which other cases it is connected to, and shows the reasons.</p>
-  <p class="quiet">Demonstration with 20 invented cases. Every voice is computer-generated, and no real person, victim or account is shown.</p>
+  <p class="quiet">Demonstration with 36 invented cases. Every voice is computer-generated, and no real person, victim or account is shown.</p>
 </header>
 <main>
   <div class="work">
     <div class="panel map">
       <div class="controls">
+        <fieldset><legend>Test set</legend><div class="seg" id="sets"></div></fieldset>
         <fieldset><legend>Link cases by</legend><div class="seg" id="methods"></div></fieldset>
       </div>
       <p class="verdict" id="verdict" aria-live="polite"></p>
@@ -119,7 +120,7 @@ footer{padding-top:10px;padding-bottom:50px}
 
   <section>
     <h2>Why one clue is not enough</h2>
-    <p>The same 20 cases, linked four different ways and checked against the answer key. The system never sees the answer key.</p>
+    <p>The same cases, linked four different ways and checked against the answer key. The system never sees the answer key.</p>
     <div class="panel scroll"><table id="compare"></table></div>
   </section>
 
@@ -154,24 +155,53 @@ footer{padding-top:10px;padding-bottom:50px}
 <script src="data.js"></script>
 <script>
 "use strict";
-const D = window.DEMO, $ = s => document.querySelector(s);
+const ALL = window.DEMO.sets, CALIBRATION = window.DEMO.calibration;
+const SETS = {first:"First: 20 English calls", second:"Second: 16 Arabic, mixed and English calls"};
+let D, byId, linkOf, groupOf, decisions, setName;
+const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const byId = Object.fromEntries(D.cases.map(c => [c.id, c]));
 const COLORS = ["var(--a)", "var(--b)", "var(--c)"], LETTERS = "ABCDEFGH";
 const LAYER = {voice:"Cloned voice", tool:"AI tool traces", script:"Script wording", infrastructure:"Numbers and accounts"};
 const LAYER_MAX = {voice:1.5, tool:.7, script:2, infrastructure:5};
 const METHODS = {combined:"All evidence together", voice:"Voice only", tool:"AI tool only", number:"Shared details only"};
 const same = (a, b) => D.answer_key[a] && D.answer_key[a] === D.answer_key[b];
 const k2 = (a, b) => a + "|" + b;
-const linkOf = Object.fromEntries([...D.links, ...D.near_misses].map(l => [k2(l.a, l.b), l]));
-const groupOf = {}; D.groups.forEach((g, i) => g.forEach(c => groupOf[c] = i));
 const short = id => id.replace("Case ", "");
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-let decisions = {};
-try { decisions = JSON.parse(localStorage.getItem("ballistics-decisions")) || {}; } catch (e) {}
-const save = () => { try { localStorage.setItem("ballistics-decisions", JSON.stringify(decisions)); } catch (e) {} };
+// Decisions belong to one exact set of files, so they never carry over to different data.
+const storeKey = () => `ballistics-${setName}-${D.log_end.slice(0, 12)}`;
+const save = () => { try { localStorage.setItem(storeKey(), JSON.stringify(decisions)); } catch (e) {} };
 let method = "combined", picked = null;
+
+function load(name) {
+  setName = name; D = ALL[name]; picked = null; decisions = {};
+  byId = Object.fromEntries(D.cases.map(c => [c.id, c]));
+  linkOf = Object.fromEntries([...D.links, ...D.near_misses].map(l => [k2(l.a, l.b), l]));
+  groupOf = {}; D.groups.forEach((g, i) => g.forEach(c => groupOf[c] = i));
+  try { decisions = JSON.parse(localStorage.getItem(storeKey())) || {}; } catch (e) {}
+  $("#checked").textContent = "";
+}
+
+// Groups as they stand after the investigator's rejections. Rejecting links can only split a group.
+function liveGroups() {
+  const kept = D.links.filter(l => decisions[k2(l.a, l.b)] !== "rejected"), out = [];
+  D.groups.forEach((g, i) => {
+    const left = new Set(g), parts = [];
+    while (left.size) {
+      const part = [], queue = [left.values().next().value]; left.delete(queue[0]);
+      while (queue.length) {
+        const c = queue.pop(); part.push(c);
+        for (const l of kept) { const o = l.a === c ? l.b : l.b === c ? l.a : null; if (o && left.delete(o)) queue.push(o); }
+      }
+      if (part.length > 1) parts.push(part.sort());
+    }
+    parts.forEach((cases, n) => out.push({index:i, cases, name:`Group ${LETTERS[i]}${parts.length > 1 ? `, part ${n + 1}` : ""}`}));
+  });
+  return out;
+}
+const groupWith = id => liveGroups().find(g => g.cases.includes(id));
+const reason = s => esc(s).replace(/&quot;(.+?)&quot;/g, '"<bdi>$1</bdi>"');
 
 function layout() {
   const narrow = $("#map").clientWidth < 620, pos = {}, labels = [];
@@ -194,6 +224,7 @@ const live = () => D.methods[method].filter(([a, b]) => method !== "combined" ||
 
 function draw() {
   const {W, H, pos, labels} = layout(), edges = live();
+  const linked = new Set(liveGroups().flatMap(g => g.cases));
   const e = edges.map(([a, b]) => {
     const [x1, y1] = pos[a], [x2, y2] = pos[b], l = linkOf[k2(a, b)], bad = !same(a, b);
     const c = ["edge", method === "combined" && l && l.level === "strong" ? "strong" : "", bad ? "bad" : "", picked === k2(a, b) ? "sel" : ""].join(" ");
@@ -201,7 +232,7 @@ function draw() {
     return `<g class="${c}" data-pair="${esc(k2(a, b))}"><line class="hit" ${xy}/><line class="mark" ${xy}/></g>`;
   }).join("");
   const n = D.cases.map(c => {
-    const [x, y] = pos[c.id], col = c.id in groupOf ? COLORS[groupOf[c.id] % 3] : "var(--none)";
+    const [x, y] = pos[c.id], col = linked.has(c.id) ? COLORS[groupOf[c.id] % 3] : "var(--none)";
     return `<g class="node ${picked === c.id ? "sel" : ""}" data-case="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.id + ", " + c.title)}">
       <circle class="hit" cx="${x}" cy="${y}" r="29"/><circle class="dot" cx="${x}" cy="${y}" r="21" stroke="${col}"/>
       <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="600">${esc(short(c.id))}</text></g>`;
@@ -219,7 +250,7 @@ const clipHTML = c => `<h3>${esc(c.id)}: ${esc(c.title)}</h3><audio controls pre
 
 function layersHTML(l) {
   return `<ul class="layers">` + l.evidence.map(e => `<li><div class="top"><span>${LAYER[e.layer]}</span><span>${e.weight > 0 ? "+" : ""}${e.weight.toFixed(1)}</span></div>
-    <div class="meter" aria-hidden="true"><b style="width:${Math.max(0, Math.min(1, e.weight / LAYER_MAX[e.layer])) * 100}%"></b></div>${esc(e.reason)}</li>`).join("") + `</ul>`;
+    <div class="meter" aria-hidden="true"><b style="width:${Math.max(0, Math.min(1, e.weight / LAYER_MAX[e.layer])) * 100}%"></b></div>${reason(e.reason)}</li>`).join("") + `</ul>`;
 }
 
 function decideHTML(key) {
@@ -234,20 +265,21 @@ function showDetail() {
     const [a, b] = picked.split("|"), l = linkOf[picked];
     const level = !l || l.level === "none" ? "Not linked" : l.level === "strong" ? "Strong link" : "Moderate link";
     box.innerHTML = `<h2>${esc(a)} and ${esc(b)}</h2><span class="badge">${level}</span>
-      ${l ? layersHTML(l) + (l.note ? `<p><strong>${esc(l.note)}.</strong></p>` : "") : `<p>The full comparison found nothing that connects these two cases.</p>`}
+      ${l ? layersHTML(l) + (l.note ? `<p><strong>${esc(l.note)}.</strong></p>` : "") : ""}
       ${clipHTML(byId[a])}${clipHTML(byId[b])}${l && l.level !== "none" ? decideHTML(picked) : ""}`;
   } else if (picked) {
-    const c = byId[picked], g = groupOf[c.id];
+    const c = byId[picked], g = groupWith(c.id);
     const mine = D.links.filter(l => (l.a === c.id || l.b === c.id) && decisions[k2(l.a, l.b)] !== "rejected");
-    box.innerHTML = `${clipHTML(c)}<p>${esc(c.summary)}. Reported ${esc(c.reported)}.</p><blockquote>${esc(c.transcript)}</blockquote><p class="small quiet">Written by speech recognition, so it may contain mistakes.</p>
+    box.innerHTML = `${clipHTML(c)}<p>${esc(c.summary)}. Reported ${esc(c.reported)}.</p><blockquote dir="auto">${esc(c.transcript)}</blockquote><p class="small quiet">Written by speech recognition, so it may contain mistakes.</p>
       <p class="small"><strong>Claimed to be:</strong> ${esc(c.claimed_identity)}${c.public_figure ? " (public figure)" : ""}<br>
       ${Object.entries(c.identifiers).map(([k, v]) => `<strong>${esc(k[0].toUpperCase() + k.slice(1))}:</strong> ${esc(v.join(", "))}`).join("<br>")}</p>
       <h3>${mine.length ? "Linked to" : "No links found"}</h3>
       ${mine.map(l => { const o = l.a === c.id ? l.b : l.a; return `<p><button class="text" data-pair="${esc(k2(l.a, l.b))}">${esc(o)}, ${esc(byId[o].title)}</button> (${l.level})</p>`; }).join("")}
-      ${g !== undefined ? `<div class="row"><button class="main" data-report="${g}">Download report for Group ${LETTERS[g]}</button></div>` : ""}`;
+      ${g ? `<div class="row"><button class="main" data-report="${esc(c.id)}">Download report for ${g.name}</button></div>` : ""}`;
   } else {
-    box.innerHTML = `<h2>${plural(D.groups.length, "possible operation")} found</h2><p>${D.cases.length} separate reports came in. The evidence suggests that ${D.groups.flat().length} of them belong together in ${D.groups.length} groups.</p>` +
-      D.groups.map((g, i) => `<p><strong>Group ${LETTERS[i]}</strong>, ${g.length} cases<br><button class="text" data-case="${esc(g[0])}">Start with ${esc(g[0])}: ${esc(byId[g[0]].title)}</button></p>`).join("") +
+    const now = liveGroups();
+    box.innerHTML = `<h2>${plural(now.length, "possible operation")} found</h2><p>${D.cases.length} separate reports came in. The evidence suggests that ${now.flatMap(g => g.cases).length} of them belong together in ${plural(now.length, "group")}.</p>` +
+      now.map(g => `<p><strong>${g.name}</strong>, ${g.cases.length} cases<br><button class="text" data-case="${esc(g.cases[0])}">Start with ${esc(g.cases[0])}: ${esc(byId[g.cases[0]].title)}</button></p>`).join("") +
       `<p class="quiet">Then choose "Voice only" or "AI tool only" above the map to see how a single clue goes wrong.</p>`;
   }
 }
@@ -256,49 +288,72 @@ function tables() {
   $("#links").innerHTML = `<thead><tr><th>Cases</th><th>Strength</th><th>Main reasons</th><th>Decision</th></tr></thead><tbody>` +
     [...D.links].sort((x, y) => y.score - x.score).map(l => { const key = k2(l.a, l.b), d = decisions[key];
       return `<tr><td><button class="text" data-pair="${esc(key)}">${short(l.a)} and ${short(l.b)}</button></td><td>${l.level === "strong" ? "Strong" : "Moderate"}</td>
-      <td>${l.evidence.filter(e => e.weight >= .3).map(e => esc(e.reason)).join("<br>")}</td><td>${d ? d[0].toUpperCase() + d.slice(1) : "Waiting"}</td></tr>`; }).join("") + `</tbody>`;
+      <td>${l.evidence.filter(e => e.weight >= .3).map(e => reason(e.reason)).join("<br>")}${l.note ? `<br><strong>${esc(l.note)}.</strong>` : ""}</td><td>${d ? d[0].toUpperCase() + d.slice(1) : "Waiting"}</td></tr>`; }).join("") + `</tbody>`;
   const traps = D.near_misses.filter(l => !same(l.a, l.b)).map(l => ({l, best: [...l.evidence].sort((x, y) => y.weight - x.weight)}));
   const pub = traps.filter(t => t.l.evidence.some(e => /public (figure|number)/.test(e.reason)));
   const rest = traps.filter(t => !pub.includes(t)).sort((x, y) => y.l.score - x.l.score);
   const show = [...pub, ...rest].slice(0, 12);
   $("#traps").innerHTML = `<thead><tr><th>Cases</th><th>What looks alike</th><th>Why they were not linked</th></tr></thead><tbody>` + show.map(({l}) =>
-    `<tr><td><button class="text" data-pair="${esc(k2(l.a, l.b))}">${short(l.a)} and ${short(l.b)}</button></td><td>${l.evidence.filter(e => e.weight >= .3 || /public (figure|number)/.test(e.reason)).map(e => esc(e.reason)).join("<br>")}</td><td>${esc(l.note)}</td></tr>`).join("") +
+    `<tr><td><button class="text" data-pair="${esc(k2(l.a, l.b))}">${short(l.a)} and ${short(l.b)}</button></td><td>${l.evidence.filter(e => e.weight >= .3 || /public (figure|number)/.test(e.reason)).map(e => reason(e.reason)).join("<br>")}</td><td>${esc(l.note)}</td></tr>`).join("") +
     `</tbody>` + (traps.length > show.length ? `<caption class="small quiet" style="caption-side:bottom;text-align:left;padding:10px 12px">Showing ${show.length} of ${traps.length} lookalike pairs.</caption>` : "");
   const m = D.report.methods;
   $("#compare").innerHTML = `<thead><tr><th>Linked by</th><th class="n">Links made</th><th class="n">Wrong links</th><th class="n">Whole operations found</th></tr></thead><tbody>` +
     Object.entries(METHODS).map(([id, name]) => `<tr class="${id === "combined" ? "hero" : ""}"><td>${name}</td><td class="n">${m[id].links}</td><td class="n ${m[id].wrong ? "wrong" : ""}">${m[id].wrong}</td><td class="n">${m[id].whole} of ${m[id].operations}</td></tr>`).join("") + `</tbody>`;
   $("#log").innerHTML = `<thead><tr><th>No.</th><th>Case</th><th>File hash</th></tr></thead><tbody>` + D.log.map(e => `<tr><td>${e.n}</td><td>${esc(e.case)}</td><td><code>${esc(e.detail)}</code></td></tr>`).join("") + `</tbody>`;
   const r = D.report;
+  // Cases that no shared number or account ties to their group. These are the ones a copycat could imitate.
+  const thin = D.groups.flat().filter(c => D.links.filter(l => l.a === c || l.b === c).every(l => l.note)).map(short).sort();
+  const wrong = D.links.filter(l => !same(l.a, l.b)), warned = wrong.filter(l => l.note).length, w0 = r.without_tool;
   $("#limits").innerHTML = [
     "The cases were invented by the same person who built the system, so these results are not an accuracy figure for real cases.",
-    "A copycat who reuses a gang's script with the same AI tool would be linked by mistake. Case 016 is linked on that evidence alone.",
-    `Voice comparison was the weakest clue. It scored ${r.case_voice_false_matches} of ${r.case_voice_different_pairs} pairs of different voices as alike, and without it the system still found ${r.without_voice.whole} of ${r.without_voice.operations} operations.`,
-    `The AI tool check only knows the three voice tools used here. On separate test clips it named the right tool ${r.tool_named_correctly} times out of ${r.clips}. A new tool could confuse it.`,
+    setName === "second" ? "The system's settings were fixed before any recording in this set was made. The same person still wrote both the cases and the system." : "The system was adjusted while looking at this set, so its result is the more flattering of the two.",
+    ...(wrong.length ? [`The system made ${plural(wrong.length, "wrong link")} in this set (${wrong.map(l => `${short(l.a)} and ${short(l.b)}`).join(", ")}). ${warned === wrong.length ? "All of them carry" : `${warned} of them carry`} the copycat warning.`] : []),
+    "A copycat who reuses a gang's script with the same AI tool can be linked by mistake." + (thin.length ? ` In this set, only script and AI evidence ties ${thin.length === 1 ? "case" : "cases"} ${thin.join(", ")} to a group, and links like that carry a warning.` : ""),
+    `Voice comparison is not reliable enough to use alone. It found ${r.voice.true_matches} of ${r.voice.same_pairs} pairs that used the same cloned voice, and scored ${r.voice.false_matches} of ${r.voice.different_pairs} pairs of different voices as alike.`,
+    `The AI tool check was trained on three voice tools. On separate English test clips it named the right one ${CALIBRATION.tool_named_correctly} times out of ${CALIBRATION.clips}. A new tool could confuse it.`,
+    `Without the AI tool evidence, the system would find ${w0.whole} of ${w0.operations} operations in this set, with ${plural(w0.wrong, "wrong link")}. Its value depends on the case.`,
     "The weights given to each type of evidence were chosen by hand. A pilot on solved cases would need to set them properly.",
-    "All clips are in English. Arabic and mixed speech still need testing.",
+    setName === "second" ? "The Arabic was written and spoken by computer. It has not been checked by a native speaker or tested on real Gulf Arabic calls." : "All clips in this set are in English. The second set adds Arabic and mixed speech.",
     "A link is a lead for an investigator, never proof."].map(s => `<li>${esc(s)}</li>`).join("");
 }
 
-function report(g) {
-  const ids = D.groups[g], links = D.links.filter(l => ids.includes(l.a) && ids.includes(l.b));
-  const html = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Group ${LETTERS[g]} report</title><style>body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}code{font-size:12px;overflow-wrap:anywhere}</style>
-  <h1>Possible linked operation: Group ${LETTERS[g]}</h1><p><strong>These are leads for an investigator, not proof.</strong> Demonstration data: all cases are invented.</p>
+function report(id) {
+  const group = groupWith(id), ids = group.cases, links = D.links.filter(l => ids.includes(l.a) && ids.includes(l.b));
+  const html = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>${group.name} report</title><style>body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}code{font-size:12px;overflow-wrap:anywhere}</style>
+  <h1>Possible linked operation: ${group.name}</h1><p><strong>These are leads for an investigator, not proof.</strong> Demonstration data: all cases are invented.</p>
   <h2>Cases</h2><table><tr><th>Case</th><th>Reported</th><th>Summary</th><th>File hash (SHA-256)</th></tr>${ids.map(i => `<tr><td>${esc(i)}</td><td>${esc(byId[i].reported)}</td><td>${esc(byId[i].summary)}</td><td><code>${esc(byId[i].sha256)}</code></td></tr>`).join("")}</table>
-  <h2>Links and reasons</h2><table><tr><th>Cases</th><th>Strength</th><th>Evidence</th><th>Investigator's decision</th></tr>${links.map(l => `<tr><td>${esc(l.a)} and ${esc(l.b)}</td><td>${l.level}</td><td>${l.evidence.map(e => `${LAYER[e.layer]}: ${esc(e.reason)}`).join("<br>")}</td><td>${decisions[k2(l.a, l.b)] || "waiting"}</td></tr>`).join("")}</table>
+  <h2>Links and reasons</h2><table><tr><th>Cases</th><th>Strength</th><th>Evidence</th><th>Investigator's decision</th></tr>${links.map(l => `<tr><td>${esc(l.a)} and ${esc(l.b)}</td><td>${l.level}</td><td>${l.evidence.map(e => `${LAYER[e.layer]}: ${reason(e.reason)}`).join("<br>")}${l.note ? `<br><strong>${esc(l.note)}.</strong>` : ""}</td><td>${decisions[k2(l.a, l.b)] || "waiting"}</td></tr>`).join("")}</table>
   <h2>Limits</h2><ul>${[...document.querySelectorAll("#limits li")].map(x => `<li>${esc(x.textContent)}</li>`).join("")}</ul></html>`;
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], {type:"text/html"})); a.download = `group-${LETTERS[g].toLowerCase()}-report.html`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], {type:"text/html"})); a.download = `${group.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-report.html`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+const sha = async data => [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map(b => b.toString(16).padStart(2, "0")).join("");
+
+// Same text form as the Python log: keys in alphabetical order, ", " and ": " as separators.
+async function brokenEntry(set) {
+  let previous = "0".repeat(64), n = 0;
+  for (const e of set.log) {
+    n++;
+    const body = "{" + Object.keys(e).filter(k => k !== "entry_hash").sort().map(k => `${JSON.stringify(k)}: ${JSON.stringify(e[k])}`).join(", ") + "}";
+    if (e.n !== n || e.previous !== previous || e.entry_hash !== await sha(new TextEncoder().encode(body))) return n;
+    previous = e.entry_hash;
+  }
+  return previous === set.log_end ? 0 : n + 1;
 }
 
 async function checkFiles() {
-  const out = $("#checked"); out.textContent = "Checking...";
+  const out = $("#checked"), set = D; out.textContent = "Checking...";
   try {
-    let changed = [];
-    for (const c of D.cases) {
+    const sealed = Object.fromEntries(set.log.map(e => [e.case, e.detail])), changed = [];
+    await Promise.all(set.cases.map(async c => {
       const r = await fetch(c.audio, {cache:"no-store"}); if (!r.ok) throw new Error(c.audio);
-      const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await r.arrayBuffer()))].map(b => b.toString(16).padStart(2, "0")).join("");
-      if (h !== c.sha256) changed.push(c.id);
-    }
-    out.innerHTML = changed.length ? `<span class="wrong">Changed since sealing: ${esc(changed.join(", "))}</span>` : `<strong>All ${D.cases.length} files match their sealed hashes.</strong>`;
+      if (await sha(await r.arrayBuffer()) !== sealed[c.id]) changed.push(c.id);
+    }));
+    const broken = await brokenEntry(set);
+    if (set !== D) return;                                  // the reader switched sets while this ran
+    out.innerHTML = changed.length ? `<span class="wrong">Changed since sealing: ${esc(changed.sort().join(", "))}</span>`
+      : broken ? `<span class="wrong">The log itself was changed at entry ${broken}.</span>`
+      : `<strong>All ${set.cases.length} files match their sealed hashes, and the log is intact.</strong>`;
   } catch (e) { out.textContent = "The files could not be read. Open this page through a web server, not directly from a folder."; }
 }
 
@@ -307,11 +362,13 @@ const refresh = () => { draw(); showDetail(); tables(); };
 
 $("#methods").innerHTML = Object.entries(METHODS).map(([id, name]) => `<label><input type="radio" name="m" value="${id}" ${id === method ? "checked" : ""}><span>${name}</span></label>`).join("");
 $("#methods").addEventListener("change", e => { method = e.target.value; picked = null; draw(); showDetail(); });
+$("#sets").innerHTML = Object.keys(ALL).map((id, i) => `<label><input type="radio" name="s" value="${id}" ${i ? "" : "checked"}><span>${SETS[id]}</span></label>`).join("");
+$("#sets").addEventListener("change", e => { load(e.target.value); refresh(); });
 $("#check").addEventListener("click", checkFiles);
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-decide],[data-report],[data-pair],[data-case]"); if (!t) return;
   if (t.dataset.decide) { const {key, decide} = t.dataset; decisions[key] === decide ? delete decisions[key] : decisions[key] = decide; save(); refresh(); }
-  else if (t.dataset.report) report(+t.dataset.report);
+  else if (t.dataset.report) report(t.dataset.report);
   else { pick(t.dataset.pair || t.dataset.case); if (t.closest("section")) $("#detail").scrollIntoView({block:"nearest", behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); }
 });
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".node")) { e.preventDefault(); const id = e.target.dataset.case; pick(id); const n = document.querySelector(`.node[data-case="${id}"]`); if (n) n.focus(); } });
@@ -321,8 +378,8 @@ $("#map").addEventListener("pointermove", e => {
   tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + "px"; tip.style.top = e.clientY + 16 + "px";
 });
 $("#map").addEventListener("pointerleave", () => $("#tip").style.opacity = 0);
-let w = 0; new ResizeObserver(() => { const n = $("#map").clientWidth < 620; if (n !== w) { w = n; draw(); } }).observe($("#map"));
-refresh();
+let w = null; new ResizeObserver(() => { const n = $("#map").clientWidth < 620; if (n !== w) { w = n; draw(); } }).observe($("#map"));
+load("first"); refresh();
 </script>
 </body>
 </html>
