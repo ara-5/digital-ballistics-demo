@@ -378,7 +378,7 @@ $("#map").addEventListener("pointermove", e => {
   tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + "px"; tip.style.top = e.clientY + 16 + "px";
 });
 $("#map").addEventListener("pointerleave", () => $("#tip").style.opacity = 0);
-let w = null; new ResizeObserver(() => { const n = $("#map").clientWidth < 620; if (n !== w) { w = n; draw(); } }).observe($("#map"));
+let w = null; new ResizeObserver(() => { const n = $("#map").clientWidth < 620; if (n !== w) { w = n; requestAnimationFrame(draw); } }).observe($("#map"));
 load("first"); refresh();
 </script>
 </body>
