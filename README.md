@@ -62,6 +62,15 @@ To run it on your own computer, download the repository, run `python -m http.ser
 
 ## Built with
 
-- **Voices:** Kokoro, OpenVoice v2, SpeechT5, SILMA TTS and CATT
-- **Analysis:** Whisper (speech recognition), SpeechBrain ECAPA-TDNN (voices) and paraphrase-multilingual-MiniLM-L12-v2 (meaning across languages)
-- **In the browser:** Transformers.js, loaded only if you choose to compare across languages
+| Used for | Software | Licence |
+|---|---|---|
+| Making the voices | Kokoro, SILMA TTS, CATT | Apache 2.0 (SILMA's code is MIT) |
+| Making the voices | OpenVoice v2, SpeechT5 | MIT |
+| Speech recognition | Whisper | MIT |
+| Comparing voices | SpeechBrain ECAPA-TDNN | Apache 2.0 |
+| Comparing meaning across languages | paraphrase-multilingual-MiniLM-L12-v2 | Apache 2.0 |
+| Running that model in the browser, only if you ask for it | Transformers.js | Apache 2.0 |
+
+## Licence
+
+Copyright (c) 2026 ara-5. All rights reserved. You may view and run the demo, and Dubai Police may assess it for the challenge. Anything else needs permission first. See [LICENSE](LICENSE).

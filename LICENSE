@@ -1,0 +1,42 @@
+Digital Ballistics licence
+Copyright (c) 2026 ara-5 (https://github.com/ara-5). All rights reserved.
+
+"The work" means everything in this repository, including the code, text, invented
+cases and recordings, except the third-party software named below.
+
+1. What you may do
+
+   - Open and use the demo page.
+   - Read the work, and download and run it unchanged on your own computer, to
+     review it, learn from it or test it, but not for commercial use.
+   - Quote short parts of it, if you name the project and link to it.
+   - Use the features that GitHub's Terms of Service give every user of a public
+     repository, such as viewing and forking it on GitHub.
+
+2. Dubai Police
+
+   Dubai Police, and anyone they appoint to assess entries, may use, run, test and
+   show the work in order to assess it for the DeepfakeX Challenge. This licence does
+   not change anything agreed under the terms of that challenge.
+
+3. What needs written permission first
+
+   Anything not listed above. For example: publishing or sharing copies or changed
+   versions outside GitHub's own features, selling the work, using it in a product or
+   service, or using it in a real investigation.
+
+   To ask, open an issue at https://github.com/ara-5/digital-ballistics-demo/issues
+
+4. Third-party software
+
+   Other people's software and models keep their own licences, and nothing here limits
+   your rights under them. They are listed in the README. None of their code is copied
+   into the demo page. Transformers.js and its language model are downloaded from their
+   own hosts, and only if a visitor asks for them.
+
+5. No warranty
+
+   The work is provided "as is", without warranty of any kind, express or implied. As
+   far as the law allows, the author is not liable for any claim, loss or damage that
+   comes from it or from its use. It is a demonstration with invented cases. Its results
+   are leads to check, not proof, and must not be relied on in a real case.
