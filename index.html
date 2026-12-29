@@ -123,7 +123,7 @@ footer{padding-top:10px;padding-bottom:50px}
 <header>
   <h1>Digital Ballistics</h1>
   <p class="lead">Most deepfake tools ask whether one file is fake. This one asks which other cases it is connected to, and shows the reasons.</p>
-  <p class="quiet">Demonstration with 70 invented cases. Every voice is computer-generated, and no real person, victim or account is shown.</p>
+  <p class="quiet">Demonstration with 86 invented cases. Every voice is computer-generated, and no real person, victim or account is shown.</p>
 </header>
 <main>
   <section class="panel try" aria-labelledby="trytitle">
@@ -207,7 +207,7 @@ footer{padding-top:10px;padding-bottom:50px}
 "use strict";
 const ALL = window.DEMO.sets, CALIBRATION = window.DEMO.calibration;
 const SETS = {first:"First: 20 English calls", second:"Second: 16 Arabic, mixed and English calls", third:"Third: 18 Arabic and English calls",
-  fourth:"Fourth: 16 Arabic, mixed and English calls"};
+  fourth:"Fourth: 16 Arabic, mixed and English calls", fifth:"Fifth: 16 Arabic, mixed and English calls"};
 let D, byId, linkOf, groupOf, decisions, setName;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -308,10 +308,11 @@ function draw() {
     .map(([level, name]) => [leads.filter(([a, b]) => linkOf[k2(a, b)].level === level).length, name]).filter(([n]) => n).map(([n, name]) => plural(n, name)).join(" and ");
   const found = edges.filter(([a, b]) => same(a, b)).length;
   const pairs = D.cases.reduce((n, c, i) => n + D.cases.slice(i + 1).filter(o => same(c.id, o.id)).length, 0);
-  $("#fair").textContent = setName === "fourth" ? "The same-gang links are a fair test: that rule was fixed before a separate AI, which had not seen it, wrote these calls. Shared detail leads were added afterwards, so they have not had a fair test yet."
+  $("#fair").textContent = setName === "fifth" ? "This is a fair test, but an easy one. The rules were fixed before anyone read these calls. Every gang repeated its contact details in all its calls, so matching those details alone finds the same pairs. The fourth set is harder."
+    : setName === "fourth" ? "The same-gang links are a fair test: that rule was fixed before a separate AI, which had not seen it, wrote these calls. Shared detail leads were added afterwards, so they have not had a fair test yet."
     : "The rules were changed after this set had been seen, so this result is not an independent test.";
   $("#verdict").innerHTML = `${what}: <strong>${plural(count, all ? "same-gang link" : "link")}</strong>, ` + (wrong ? `<span class="wrong">${wrong} of them wrong</span>.` : `<strong>${count === 1 ? "and it is right" : "none of them wrong"}</strong>.`) +
-    (all ? (leads.length ? ` ${leads.length === 1 ? `One more is only a lead to check (${kinds})` : `Another ${leads.length} are only leads to check (${kinds})`}, and the answer key says ${leads.length === 1 ? off ? "it is wrong" : "it is right" : off ? `${off} of them ${off === 1 ? "is" : "are"} wrong` : "none of them is wrong"}.` : "") + ` The answer key has ${pairs} same-gang pairs, so ${pairs - found} ${pairs - found === 1 ? "was" : "were"} missed.` + " Select a case or a line to see the evidence."
+    (all ? (leads.length ? ` ${leads.length === 1 ? `One more is only a lead to check (${kinds})` : `Another ${leads.length} are only leads to check (${kinds})`}, and the answer key says ${leads.length === 1 ? off ? "it is wrong" : "it is right" : off ? `${off} of them ${off === 1 ? "is" : "are"} wrong` : "none of them is wrong"}.` : "") + ` The answer key has ${pairs} same-gang pairs, ${pairs === found ? "and all of them were found" : `so ${pairs - found} ${pairs - found === 1 ? "was" : "were"} missed`}.` + " Select a case or a line to see the evidence."
       : " Red lines join cases that have nothing to do with each other.");
   $("#key").innerHTML = (all ? `<span><i class="s"></i>Same gang, strong</span><span><i></i>Same gang, moderate</span><span><i class="o"></i>One shared detail only, needs checking</span><span><i class="d"></i>Same script only, may be a copycat</span>` : `<span><i></i>Correct link</span>`) + (wrong ? `<span><i class="w"></i>Wrong link</span>` : "");
 }
@@ -374,12 +375,15 @@ function tables() {
   const r = D.report, made = r.methods.combined.links, wrong = D.links.filter(l => !(l.level in LEAD) && !same(l.a, l.b)), {script, detail} = r.leads;
   const leftOut = x => x.links === made ? "Leaving it out would give the same number of same-gang links here." : `Leaving it out would give ${plural(x.links, "same-gang link")} instead of ${made} here.`;
   $("#limits").innerHTML = [
-    `The cases were invented${setName === "fourth" ? "" : " by the same person who built the system"}, so these results are not an accuracy figure for real cases.`,
+    `The cases were invented${setName === "fourth" || setName === "fifth" ? "" : " by the same person who built the system"}, so these results are not an accuracy figure for real cases.`,
     {first:"The system was adjusted while looking at this set, so its result here is flattering.",
      second:"An earlier version was tested on this set and wrongly added a copycat to a gang. The rules were then changed, so this result is no longer an independent test.",
      third:"An earlier version was fixed before this set was written, apart from one bug in reading Arabic vowel marks, and tested on it once. It made 9 same-gang links and 2 were wrong, because a copycat's cloned voice sounded like the gang's. A similar voice is now only a lead, so the result shown here is no longer an independent test.",
+     fifth:"The rules were fixed before anyone read these calls. A separate AI wrote them without being told the rules, the test was run once, and the links were saved before the answer list was opened. A person would be a better test writer than an AI.",
      fourth:"The rules were fixed first. A separate AI then wrote the calls from a one-page guide, without seeing the rules. The test was run once, and the links were saved before the answer list was opened. It found 2 of the 12 true pairs, with none wrong. A person would be a better test writer than an AI.",
     }[setName],
+    ...(setName === "fifth" ? ["This set was easy. Every gang used the same phone number, account, website or wallet in all its calls, and no unrelated call shared one. Matching those details alone gives the same result, so this test does not show that the voice, tool and script checks add anything.",
+      "No pair in this set shares only one phone number or website, so the shared detail lead still has not had a fair test."] : []),
     ...(setName === "fourth" ? ["The rules changed once after that test: three missed pairs that share only a phone number or website are now shown as leads to check. They were already known to be right, so finding them here proves nothing.",
       "The system still misses most of the true links. The gangs changed their wording from call to call, which the script check cannot follow."] : []),
     ...(wrong.length ? [`The system made ${plural(wrong.length, "wrong same-gang link")} in this set (${wrong.map(l => `${short(l.a)} and ${short(l.b)}`).join(", ")}).`] : []),

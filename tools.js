@@ -114,11 +114,12 @@ function renderActions() {
 
 const CLAIMS = [                                             // what the caller says they are, in English and Arabic
   [/^victim/i, "a relative or someone you know", "قريب لك أو شخص تعرفه"],
+  [/bank/i, "a bank employee", "موظف في بنك"],               // before the police, for "bank security officer"
   [/police|officer/i, "a police officer", "ضابط شرطة"],
-  [/bank/i, "a bank employee", "موظف في بنك"],
   [/shipping|courier|customs/i, "a delivery or customs employee", "موظف شحن أو جمارك"],
   [/recruit/i, "a recruiter", "مسؤول توظيف"],
   [/recovery/i, "an agent who can recover lost money", "وكيل يستطيع استرداد الأموال المفقودة"],
+  [/wealth|invest|broker/i, "an investment adviser", "مستشار استثمار"],
   [/school|tutor/i, "a school employee", "موظف في مدرسة"],
   [/property/i, "a property agent", "وكيل عقارات"],
   [/insurance/i, "an insurance employee", "موظف تأمين"],
