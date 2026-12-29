@@ -95,7 +95,7 @@ function decide(evidence) {
   const supporting = evidence.filter(e => e.weight >= SUPPORT).length, decisive = w.infrastructure >= DECISIVE;
   if (decisive || (w.infrastructure >= SUPPORT && supporting >= 2 && score >= MODERATE))
     return {score, level: score >= STRONG && supporting >= 2 ? "strong" : "moderate"};
-  return {score, level: w.script >= SCRIPT_ALONE ? "script" : "none"};
+  return {score, level: w.infrastructure >= SUPPORT ? "detail" : w.script >= SCRIPT_ALONE ? "script" : "none"};
 }
 
 /* Finds phone numbers, accounts, websites and wallets in ordinary text. */

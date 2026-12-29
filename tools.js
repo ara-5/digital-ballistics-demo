@@ -22,21 +22,21 @@ function compareMessage(text, mine) {
     const found = mine && language ? Engine.compareMeaning(mine, language.cases[c.id]) : null;
     const script = scripts.compare(text, c.transcript, found), shared = Engine.sharedDetails(details, c.identifiers, d.public);
     const {score, level} = Engine.decide([script, shared]);
-    const kind = level === "script" ? "script" : level !== "none" ? "gang" : shared.weight > 0 ? "detail" : / ignored /.test(shared.reason) ? "public" : "";
+    const kind = level === "script" || level === "detail" ? level : level !== "none" ? "gang" : / ignored /.test(shared.reason) ? "public" : "";
     if (kind) out.push({set, c, kind, score, reasons: [script, shared].filter(e => e.weight >= .3 || (e === shared && kind === "public")).map(e => e.reason)});
   }
   const order = ["gang", "script", "detail", "public"];
   return {details, matches: out.sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || y.score - x.score)};
 }
 
-const KIND = {gang: "Same gang", script: "Same script", detail: "One shared detail", public: "Public number"};
+const KIND = {gang: "Same gang", script: "Same script", detail: "Shared detail", public: "Public number"};
 
 function showMatches({details, matches}, text) {
   const n = kind => matches.filter(m => m.kind === kind).length, total = Object.values(ALL).reduce((s, d) => s + d.cases.length, 0);
   const many = k => plural(n(k), "report");
   const headline = n("gang") ? `This looks like the same gang as ${many("gang")}.`
     : n("script") ? `This uses the same script as ${many("script")}, but nothing ties it to the same people. It may be a copycat.`
-    : n("detail") ? `One detail matches ${many("detail")}. That is worth a look, but it is not enough to link them.`
+    : n("detail") ? `One detail matches ${many("detail")}. Nothing else matches, so it needs checking.`
     : n("public") ? "The only match is a public number that scammers fake, so it does not count."
     : `No match among the ${total} invented reports in this demo.`;
   const listed = Object.entries(details).flatMap(([kind, vs]) => vs.map(v => `${Engine.NAMES[kind]} <bdi>${esc(v)}</bdi>`));
