@@ -121,7 +121,7 @@ footer{padding-top:10px;padding-bottom:50px}
 <header>
   <h1>Digital Ballistics</h1>
   <p class="lead">Most deepfake tools ask whether one file is fake. This one asks which other cases it is connected to, and shows the reasons.</p>
-  <p class="quiet">Demonstration with 54 invented cases. Every voice is computer-generated, and no real person, victim or account is shown.</p>
+  <p class="quiet">Demonstration with 70 invented cases. Every voice is computer-generated, and no real person, victim or account is shown.</p>
 </header>
 <main>
   <section class="panel try" aria-labelledby="trytitle">
@@ -147,7 +147,7 @@ footer{padding-top:10px;padding-bottom:50px}
       <p class="verdict" id="verdict" aria-live="polite"></p>
       <div id="map"></div>
       <div class="key" id="key"></div>
-      <p class="small quiet">The linking rule was last changed after all three sets had been seen, so none of these results is an independent test.</p>
+      <p class="small quiet" id="fair"></p>
     </div>
     <aside class="panel detail" id="detail" aria-live="polite"></aside>
   </div>
@@ -204,7 +204,8 @@ footer{padding-top:10px;padding-bottom:50px}
 <script>
 "use strict";
 const ALL = window.DEMO.sets, CALIBRATION = window.DEMO.calibration;
-const SETS = {first:"First: 20 English calls", second:"Second: 16 Arabic, mixed and English calls", third:"Third: 18 Arabic and English calls"};
+const SETS = {first:"First: 20 English calls", second:"Second: 16 Arabic, mixed and English calls", third:"Third: 18 Arabic and English calls",
+  fourth:"Fourth: 16 Arabic, mixed and English calls"};
 let D, byId, linkOf, groupOf, decisions, setName;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -298,9 +299,12 @@ function draw() {
   $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Map of cases and the links between them">${e}${t}${n}</svg>`;
   const wrong = edges.filter(isWrong).length, leads = edges.filter(([a, b]) => lead(a, b)), count = edges.length - leads.length;
   const what = {combined:"Using all four types of evidence", voice:"Matching cloned voices only", tool:"Matching AI tool traces only", number:"Matching shared numbers, accounts and websites only"}[method];
-  const copies = leads.filter(([a, b]) => !same(a, b)).length;
-  $("#verdict").innerHTML = `${what}: <strong>${plural(count, all ? "same-gang link" : "link")}</strong>, ` + (wrong ? `<span class="wrong">${wrong} of them wrong</span>.` : `<strong>none of them wrong</strong>.`) +
-    (all ? (leads.length ? ` Another ${plural(leads.length, "link")} only ${leads.length === 1 ? "shows" : "show"} the same script, and ${copies ? copies === leads.length ? "the answer key says all of them lead to a copycat" : `the answer key says ${copies} of them ${copies === 1 ? "leads" : "lead"} to a copycat` : "none of them leads to a copycat"}.` : "") + " Select a case or a line to see the evidence."
+  const copies = leads.filter(([a, b]) => !same(a, b)).length, found = edges.filter(([a, b]) => same(a, b)).length;
+  const pairs = D.cases.reduce((n, c, i) => n + D.cases.slice(i + 1).filter(o => same(c.id, o.id)).length, 0);
+  $("#fair").textContent = setName === "fourth" ? "This is the fair test. The rules were fixed before a separate AI, which had not seen them, wrote these calls."
+    : "The rules were changed after this set had been seen, so this result is not an independent test.";
+  $("#verdict").innerHTML = `${what}: <strong>${plural(count, all ? "same-gang link" : "link")}</strong>, ` + (wrong ? `<span class="wrong">${wrong} of them wrong</span>.` : `<strong>${count === 1 ? "and it is right" : "none of them wrong"}</strong>.`) +
+    (all ? (leads.length ? ` ${leads.length === 1 ? "One more link only shows" : `Another ${leads.length} links only show`} the same script, and ${copies ? copies === leads.length ? "the answer key says all of them lead to a copycat" : `the answer key says ${copies} of them ${copies === 1 ? "leads" : "lead"} to a copycat` : (leads.length === 1 ? "it does not lead to a copycat" : "none of them leads to a copycat")}.` : "") + ` The answer key has ${pairs} same-gang pairs, so ${pairs - found} ${pairs - found === 1 ? "was" : "were"} missed.` + " Select a case or a line to see the evidence."
       : " Red lines join cases that have nothing to do with each other.");
   $("#key").innerHTML = (all ? `<span><i class="s"></i>Same gang, strong</span><span><i></i>Same gang, moderate</span><span><i class="d"></i>Same script only, may be a copycat</span>` : `<span><i></i>Correct link</span>`) + (wrong ? `<span><i class="w"></i>Wrong link</span>` : "");
 }
@@ -363,10 +367,13 @@ function tables() {
   const r = D.report, made = r.methods.combined.links, wrong = D.links.filter(l => l.level !== "script" && !same(l.a, l.b)), copies = r.leads.wrong;
   const leftOut = x => x.links === made ? "Leaving it out would give the same number of same-gang links here." : `Leaving it out would give ${plural(x.links, "same-gang link")} instead of ${made} here.`;
   $("#limits").innerHTML = [
-    "The cases were invented by the same person who built the system, so these results are not an accuracy figure for real cases.",
+    `The cases were invented${setName === "fourth" ? "" : " by the same person who built the system"}, so these results are not an accuracy figure for real cases.`,
     {first:"The system was adjusted while looking at this set, so its result here is flattering.",
      second:"An earlier version was tested on this set and wrongly added a copycat to a gang. The rules were then changed, so this result is no longer an independent test.",
-     third:"An earlier version was fixed before this set was written, apart from one bug in reading Arabic vowel marks, and tested on it once. It made 9 same-gang links and 2 were wrong, because a copycat's cloned voice sounded like the gang's. A similar voice is now only a lead, so the result shown here is no longer an independent test."}[setName],
+     third:"An earlier version was fixed before this set was written, apart from one bug in reading Arabic vowel marks, and tested on it once. It made 9 same-gang links and 2 were wrong, because a copycat's cloned voice sounded like the gang's. A similar voice is now only a lead, so the result shown here is no longer an independent test.",
+     fourth:"The rules were fixed first. A separate AI then wrote the calls from a one-page guide, without seeing the rules. The test was run once, and the links were saved before the answer list was opened. A person would be a better test writer than an AI.",
+    }[setName],
+    ...(setName === "fourth" ? ["The system missed most of the true links. Three of the missed pairs share a phone number or website, but nothing else about them matched, and the rules ask for two types of evidence. The gangs also changed their wording from call to call, which the script check cannot follow."] : []),
     ...(wrong.length ? [`The system made ${plural(wrong.length, "wrong same-gang link")} in this set (${wrong.map(l => `${short(l.a)} and ${short(l.b)}`).join(", ")}).`] : []),
     `Wording alone cannot tell a gang member from a copycat. In this set, ${r.leads.links ? `${copies} of the ${plural(r.leads.links, "same-script link")} ${copies === 1 ? "leads" : "lead"} to a copycat` : "no link rests on the script alone"}.`,
     `Voice comparison is not reliable enough to use alone. It found ${r.voice.true_matches} of ${r.voice.same_pairs} pairs that used the same cloned voice, and scored ${r.voice.false_matches} of ${r.voice.different_pairs} pairs of different voices as alike. ${leftOut(r.without_voice)}`,
@@ -423,7 +430,7 @@ function show(name) { if (name !== setName) { load(name); refresh(); } $(`input[
 
 $("#methods").innerHTML = Object.entries(METHODS).map(([id, name]) => `<label><input type="radio" name="m" value="${id}" ${id === method ? "checked" : ""}><span>${name}</span></label>`).join("");
 $("#methods").addEventListener("change", e => { method = e.target.value; picked = null; draw(); showDetail(); });
-const START = ALL.third ? "third" : "first";           // the newest cases come first
+const START = Object.keys(ALL).pop();                           // the newest cases come first
 $("#sets").innerHTML = Object.keys(ALL).map(id => `<label><input type="radio" name="s" value="${id}" ${id === START ? "checked" : ""}><span>${SETS[id]}</span></label>`).join("");
 $("#sets").addEventListener("change", e => { load(e.target.value); refresh(); });
 $("#check").addEventListener("click", checkFiles);
