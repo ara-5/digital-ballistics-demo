@@ -147,6 +147,7 @@ footer{padding-top:10px;padding-bottom:50px}
       <p class="verdict" id="verdict" aria-live="polite"></p>
       <div id="map"></div>
       <div class="key" id="key"></div>
+      <p class="small quiet">The linking rule was last changed after all three sets had been seen, so none of these results is an independent test.</p>
     </div>
     <aside class="panel detail" id="detail" aria-live="polite"></aside>
   </div>
@@ -332,11 +333,11 @@ function showDetail() {
     box.innerHTML = `${clipHTML(c)}<p>${esc(c.summary)}. Reported ${esc(c.reported)}.</p><blockquote dir="auto">${esc(c.transcript)}</blockquote><p class="small quiet">Written by speech recognition, so it may contain mistakes.</p>
       <p class="small"><strong>Claimed to be:</strong> ${esc(c.claimed_identity)}${c.public_figure ? " (public figure)" : ""}<br>
       ${Object.entries(c.identifiers).map(([k, v]) => `<strong>${esc(k[0].toUpperCase() + k.slice(1))}:</strong> ${esc(v.join(", "))}`).join("<br>")}</p>
-      ${gang.length ? `<h3>Same gang as</h3>${list(gang)}` : ""}${script.length ? `<h3>Same script as</h3>${gang.length ? "" : `<p class="small quiet">Nothing ties this caller to the gang, so it may be a copycat.</p>`}${list(script)}` : ""}${mine.length ? "" : "<h3>No links found</h3>"}
+      ${gang.length ? `<h3>Same gang as</h3>${list(gang)}` : ""}${script.length ? `<h3>Same script as</h3>${gang.length ? "" : `<p class="small quiet">No shared detail ties this caller to the gang, so it may be a copycat.</p>`}${list(script)}` : ""}${mine.length ? "" : "<h3>No links found</h3>"}
       ${g ? `<div class="row"><button class="main" data-report="${esc(c.id)}">Download report for ${g.name}</button></div>` : ""}`;
   } else {
     const now = liveGroups(), tied = liveGangs().flat().length, loose = now.flatMap(g => g.cases).length - tied;
-    box.innerHTML = `<h2>${plural(now.length, "group")} found</h2><p>${D.cases.length} separate reports came in. Shared details or the same cloned voice tie ${tied} of them to a gang.${loose ? ` ${loose} more only ${loose === 1 ? "shares" : "share"} a gang's script, so ${loose === 1 ? "it" : "they"} may be ${loose === 1 ? "a copycat" : "copycats"}.` : ""}</p>` +
+    box.innerHTML = `<h2>${plural(now.length, "group")} found</h2><p>${D.cases.length} separate reports came in. Shared details tie ${tied} of them to a gang.${loose ? ` ${loose} more only ${loose === 1 ? "shares" : "share"} a gang's script, so ${loose === 1 ? "it" : "they"} may be ${loose === 1 ? "a copycat" : "copycats"}.` : ""}</p>` +
       now.map(g => `<p><strong>${g.name}</strong>, ${g.cases.length} cases<br><button class="text" data-case="${esc(g.cases[0])}">Start with ${esc(g.cases[0])}: ${esc(byId[g.cases[0]].title)}</button></p>`).join("") +
       `<p class="quiet">Then choose "Voice only" or "AI tool only" above the map to see how a single clue goes wrong.</p>`;
   }
@@ -359,16 +360,17 @@ function tables() {
     [["All evidence together, same gang", m.combined, "hero"], ["All evidence together, plus same script", D.report.with_leads, "hero"], [METHODS.voice, m.voice, ""], [METHODS.tool, m.tool, ""], [METHODS.number, m.number, ""]]
       .map(([name, x, c]) => `<tr class="${c}"><td>${name}</td><td class="n">${x.links}</td><td class="n ${x.wrong ? "wrong" : ""}">${x.wrong}</td><td class="n">${x.whole} of ${x.operations}</td></tr>`).join("") + `</tbody>`;
   $("#log").innerHTML = `<thead><tr><th>No.</th><th>Case</th><th>File hash</th></tr></thead><tbody>` + D.log.map(e => `<tr><td>${e.n}</td><td>${esc(e.case)}</td><td><code>${esc(e.detail)}</code></td></tr>`).join("") + `</tbody>`;
-  const r = D.report, w0 = r.without_tool, wrong = D.links.filter(l => l.level !== "script" && !same(l.a, l.b)), copies = r.leads.wrong;
+  const r = D.report, made = r.methods.combined.links, wrong = D.links.filter(l => l.level !== "script" && !same(l.a, l.b)), copies = r.leads.wrong;
+  const leftOut = x => x.links === made ? "Leaving it out would give the same number of same-gang links here." : `Leaving it out would give ${plural(x.links, "same-gang link")} instead of ${made} here.`;
   $("#limits").innerHTML = [
     "The cases were invented by the same person who built the system, so these results are not an accuracy figure for real cases.",
     {first:"The system was adjusted while looking at this set, so its result here is flattering.",
      second:"An earlier version was tested on this set and wrongly added a copycat to a gang. The rules were then changed, so this result is no longer an independent test.",
-     third:"The rules and settings were fixed before any case in this set was written, and the test was run once. One bug in reading Arabic vowel marks was fixed in between. The same person still wrote both the cases and the system."}[setName],
+     third:"An earlier version was fixed before this set was written, apart from one bug in reading Arabic vowel marks, and tested on it once. It made 9 same-gang links and 2 were wrong, because a copycat's cloned voice sounded like the gang's. A similar voice is now only a lead, so the result shown here is no longer an independent test."}[setName],
     ...(wrong.length ? [`The system made ${plural(wrong.length, "wrong same-gang link")} in this set (${wrong.map(l => `${short(l.a)} and ${short(l.b)}`).join(", ")}).`] : []),
     `Wording alone cannot tell a gang member from a copycat. In this set, ${r.leads.links ? `${copies} of the ${plural(r.leads.links, "same-script link")} ${copies === 1 ? "leads" : "lead"} to a copycat` : "no link rests on the script alone"}.`,
-    `Voice comparison is not reliable enough to use alone. It found ${r.voice.true_matches} of ${r.voice.same_pairs} pairs that used the same cloned voice, and scored ${r.voice.false_matches} of ${r.voice.different_pairs} pairs of different voices as alike.`,
-    `The AI tool check was trained on three voice tools. On separate English test clips it named the right one ${CALIBRATION.tool_named_correctly} times out of ${CALIBRATION.clips}. Leaving it out would give ${plural(w0.links, "same-gang link")} instead of ${r.methods.combined.links} here.`,
+    `Voice comparison is not reliable enough to use alone. It found ${r.voice.true_matches} of ${r.voice.same_pairs} pairs that used the same cloned voice, and scored ${r.voice.false_matches} of ${r.voice.different_pairs} pairs of different voices as alike. ${leftOut(r.without_voice)}`,
+    `The AI tool check was trained on three voice tools. On separate English test clips it named the right one ${CALIBRATION.tool_named_correctly} times out of ${CALIBRATION.clips}. ${leftOut(r.without_tool)}`,
     "The weights given to each type of evidence were chosen by hand. A pilot on solved cases would need to set them properly.",
     setName === "first" ? "All clips in this set are in English. The other sets add Arabic." : "The Arabic was written and spoken by computer. It has not been checked by a native speaker or tested on real Gulf Arabic calls.",
     "A link is a lead for an investigator, never proof."].map(s => `<li>${esc(s)}</li>`).join("");
@@ -421,7 +423,7 @@ function show(name) { if (name !== setName) { load(name); refresh(); } $(`input[
 
 $("#methods").innerHTML = Object.entries(METHODS).map(([id, name]) => `<label><input type="radio" name="m" value="${id}" ${id === method ? "checked" : ""}><span>${name}</span></label>`).join("");
 $("#methods").addEventListener("change", e => { method = e.target.value; picked = null; draw(); showDetail(); });
-const START = ALL.third ? "third" : "first";           // the fairest test comes first
+const START = ALL.third ? "third" : "first";           // the newest cases come first
 $("#sets").innerHTML = Object.keys(ALL).map(id => `<label><input type="radio" name="s" value="${id}" ${id === START ? "checked" : ""}><span>${SETS[id]}</span></label>`).join("");
 $("#sets").addEventListener("change", e => { load(e.target.value); refresh(); });
 $("#check").addEventListener("click", checkFiles);
