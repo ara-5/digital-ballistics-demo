@@ -34,10 +34,12 @@ const KIND = {gang: "Same gang", script: "Same script", detail: "Shared detail",
 function showMatches({details, matches}, text) {
   const n = kind => matches.filter(m => m.kind === kind).length, total = Object.values(ALL).reduce((s, d) => s + d.cases.length, 0);
   const many = k => plural(n(k), "report");
+  const canTranslate = !language && Engine.stretches(text).some(([, words]) => /\p{L}/u.test(words));      // words to compare, model not loaded yet
   const headline = n("gang") ? `This looks like the same gang as ${many("gang")}.`
     : n("script") ? `This uses the same script as ${many("script")}, but nothing ties it to the same people. It may be a copycat.`
     : n("detail") ? `One detail matches ${many("detail")}. Nothing else matches, so it needs checking.`
     : n("public") ? "The only match is a public number that scammers fake, so it does not count."
+    : canTranslate ? `No match in the same language. To look for the same script in the other language, press "Also compare across languages" below.`
     : `No match among the ${total} invented reports in this demo.`;
   const listed = Object.entries(details).flatMap(([kind, vs]) => vs.map(v => `${Engine.NAMES[kind]} <bdi>${esc(v)}</bdi>`));
   const show = matches.slice(0, 6);
@@ -45,7 +47,7 @@ function showMatches({details, matches}, text) {
     ${listed.length ? `<p class="small quiet">Found in the text: ${listed.join(", ")}</p>` : ""}
     ${show.length ? `<ul class="matches">${show.map(m => `<li><span class="badge">${KIND[m.kind]}</span> <button class="text" data-open="${esc(m.set + "/" + m.c.id)}">${esc(m.c.id)}, ${esc(m.c.title)}</button><div class="small">${m.reasons.map(reason).join("<br>")}</div></li>`).join("")}</ul>` : ""}
     ${matches.length > show.length ? `<p class="small quiet">And ${matches.length - show.length} more.</p>` : ""}`;
-  $("#language").hidden = !!language || !Engine.stretches(text).length;
+  $("#language").hidden = !canTranslate;
 }
 
 async function checkMessage() {
